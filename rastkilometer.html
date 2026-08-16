@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rastkilometer — Autobahn-Routenplaner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@500;600;700&family=Fira+Sans:wght@400;500;600&family=Fira+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --blue-deep:#00234f;
+    --blue-sign:#0041a3;
+    --blue-sign-mid:#0b57bd;
+    --white:#ffffff;
+    --paper:#eceee7;
+    --panel:#ffffff;
+    --asphalt:#22262b;
+    --asphalt-mid:#5b6169;
+    --asphalt-soft:#9aa0a8;
+    --amber:#ef8f00;
+    --amber-deep:#c46f00;
+    --line:#d7d9d2;
+    --radius:4px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--asphalt);
+    font-family:'Fira Sans',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.num,.plate-label,button,.eyebrow{
+    font-family:'Fira Sans Condensed',system-ui,sans-serif;
+  }
+  .mono{font-family:'Fira Mono',monospace;}
+
+  /* ---------- top sign bar ---------- */
+  .topbar{
+    background:var(--blue-deep);
+    color:var(--white);
+    padding:18px 20px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    border-bottom:6px solid var(--amber);
+  }
+  .shield{
+    background:var(--blue-sign);
+    border:3px solid var(--white);
+    border-radius:6px;
+    width:46px;height:46px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Fira Sans Condensed';
+    font-weight:700;
+    font-size:20px;
+    flex-shrink:0;
+  }
+  .topbar h1{
+    margin:0;
+    font-size:22px;
+    font-weight:700;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+  }
+  .topbar .tag{
+    margin:0;
+    font-size:12.5px;
+    color:#c3d3ee;
+    font-weight:400;
+    font-family:'Fira Sans';
+  }
+
+  .wrap{max-width:920px;margin:0 auto;padding:22px 16px 80px;}
+
+  /* ---------- form panel ---------- */
+  .panel{
+    background:var(--panel);
+    border-radius:var(--radius);
+    padding:20px;
+    margin-bottom:22px;
+    box-shadow:0 1px 2px rgba(0,0,0,0.06);
+    border:1px solid var(--line);
+  }
+  .field-row{display:flex;gap:12px;flex-wrap:wrap;}
+  .field{flex:1 1 240px;display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+  label{
+    font-size:11.5px;
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+    color:var(--asphalt-mid);
+    font-weight:600;
+  }
+  input[type=text],input[type=number],input[type=password]{
+    border:1.5px solid var(--line);
+    border-radius:3px;
+    padding:10px 11px;
+    font-size:15px;
+    font-family:'Fira Sans';
+    background:#fbfbf9;
+    color:var(--asphalt);
+  }
+  input:focus{outline:2px solid var(--blue-sign-mid);outline-offset:1px;border-color:var(--blue-sign-mid);}
+  .swap-btn{
+    align-self:flex-end;
+    background:var(--paper);
+    border:1.5px solid var(--line);
+    border-radius:3px;
+    width:40px;height:40px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    flex:0 0 auto;
+    color:var(--asphalt-mid);
+    font-size:16px;
+    margin-bottom:14px;
+  }
+  .swap-btn:hover{background:var(--line);}
+
+  details.adv{margin-bottom:12px;}
+  details.adv summary{
+    cursor:pointer;font-size:13px;font-weight:600;color:var(--blue-sign);
+    list-style:none; display:flex; align-items:center; gap:6px;
+  }
+  details.adv summary::-webkit-details-marker{display:none;}
+  details.adv summary:before{content:"▸";display:inline-block;transition:transform .15s;}
+  details.adv[open] summary:before{transform:rotate(90deg);}
+  .adv-body{padding-top:12px;}
+  .hint{font-size:12.5px;color:var(--asphalt-mid);line-height:1.5;margin:4px 0 0;}
+  .hint a{color:var(--blue-sign);}
+
+  .go-btn{
+    background:var(--blue-sign);
+    color:#fff;
+    border:none;
+    font-family:'Fira Sans Condensed';
+    font-weight:700;
+    font-size:16px;
+    letter-spacing:0.4px;
+    text-transform:uppercase;
+    padding:13px 22px;
+    border-radius:3px;
+    cursor:pointer;
+    width:100%;
+  }
+  .go-btn:hover{background:var(--blue-sign-mid);}
+  .go-btn:disabled{background:var(--asphalt-soft);cursor:default;}
+
+  .status{
+    margin-top:14px;
+    font-size:13.5px;
+    color:var(--asphalt-mid);
+    display:none;
+    align-items:center;
+    gap:8px;
+  }
+  .status.show{display:flex;}
+  .spinner{
+    width:14px;height:14px;border-radius:50%;
+    border:2px solid var(--line);border-top-color:var(--blue-sign);
+    animation:spin .7s linear infinite; flex-shrink:0;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .error-box{
+    margin-top:14px;padding:12px 14px;background:#fdeceb;border:1px solid #e8b3af;
+    border-radius:3px;color:#8a2e26;font-size:13.5px;display:none;
+  }
+  .error-box.show{display:block;}
+
+  /* ---------- summary plates ---------- */
+  .summary{display:none;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px;}
+  .summary.show{display:grid;}
+  .plate{
+    background:var(--blue-deep);color:#fff;border-radius:var(--radius);
+    padding:14px 14px 12px;text-align:center;
+  }
+  .plate .num{font-size:26px;font-weight:700;line-height:1;}
+  .plate .plate-label{font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:#a9c1e6;margin-top:5px;}
+
+  #map{display:none;height:260px;border-radius:var(--radius);margin-bottom:26px;border:1px solid var(--line);}
+  #map.show{display:block;}
+
+  /* ---------- section headers ---------- */
+  .section-head{display:none;align-items:baseline;gap:10px;margin:0 0 14px;}
+  .section-head.show{display:flex;}
+  .section-head h2{font-size:19px;margin:0;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;}
+  .section-head .count{font-size:13px;color:var(--asphalt-mid);}
+  .section-note{font-size:12.5px;color:var(--asphalt-mid);margin:-8px 0 16px;display:none;}
+  .section-note.show{display:block;}
+
+  /* ---------- rastplatz ribbon ---------- */
+  .ribbon{display:none;position:relative;padding-left:56px;margin-bottom:34px;}
+  .ribbon.show{display:block;}
+  .ribbon:before{
+    content:"";position:absolute;left:23px;top:6px;bottom:6px;width:8px;
+    background:repeating-linear-gradient(var(--asphalt-soft),var(--asphalt-soft) 14px,transparent 14px,transparent 24px);
+    border-radius:4px;
+  }
+  .ribbon:after{
+    content:"";position:absolute;left:26.5px;top:6px;bottom:6px;width:2px;
+    background:repeating-linear-gradient(#fff,#fff 8px,transparent 8px,transparent 16px);
+  }
+  .stop{position:relative;margin-bottom:18px;}
+  .stop .km-tick{
+    position:absolute;left:-56px;top:2px;width:46px;text-align:right;
+    font-family:'Fira Mono';font-size:12px;color:var(--asphalt-mid);
+  }
+  .stop .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px 14px;position:relative;
+    display:block;color:inherit;text-decoration:none;
+    transition:border-color .12s, box-shadow .12s;
+  }
+  .stop .card:hover, .stop .card:focus-visible{
+    border-color:var(--blue-sign-mid); box-shadow:0 0 0 1px var(--blue-sign-mid);
+  }
+  .stop .card:before{
+    content:"";position:absolute;left:-18px;top:18px;width:12px;height:2px;background:var(--asphalt-soft);
+  }
+  .stop-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+  .stop-name{font-family:'Fira Sans Condensed';font-weight:700;font-size:16px;}
+  .stop-eta{font-family:'Fira Mono';font-size:13px;color:var(--blue-sign);white-space:nowrap;}
+  .stop-tags{margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;}
+  .tag-pill{
+    font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;
+    background:#eef2f7;color:var(--blue-sign);text-transform:uppercase;letter-spacing:0.3px;
+  }
+  .tag-pill.food{background:#fff2df;color:var(--amber-deep);}
+  .tag-pill.rest{background:#eee;color:var(--asphalt-mid);}
+
+  /* ---------- fuel section ---------- */
+  .fuel-toggle{display:none;gap:6px;margin-bottom:16px;}
+  .fuel-toggle.show{display:flex;}
+  .fuel-toggle button{
+    border:1.5px solid var(--line);background:#fff;color:var(--asphalt-mid);
+    padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;
+    font-family:'Fira Sans';
+  }
+  .fuel-toggle button.active{background:var(--blue-sign);border-color:var(--blue-sign);color:#fff;}
+
+  .fuel-list{display:none;flex-direction:column;gap:8px;margin-bottom:30px;}
+  .fuel-list.show{display:flex;}
+  .fuel-row{
+    display:flex;align-items:center;gap:12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:10px 14px;
+    color:inherit;text-decoration:none;
+    transition:border-color .12s, box-shadow .12s;
+  }
+  .fuel-row:hover, .fuel-row:focus-visible{
+    border-color:var(--blue-sign-mid); box-shadow:0 0 0 1px var(--blue-sign-mid);
+  }
+  .fuel-row.cheapest{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber);}
+  .fuel-rank{
+    font-family:'Fira Mono';font-size:13px;color:var(--asphalt-soft);width:20px;flex-shrink:0;
+  }
+  .fuel-price-badge{
+    background:var(--blue-deep);color:#fff;border-radius:3px;
+    padding:6px 10px;text-align:center;flex-shrink:0;width:74px;
+  }
+  .fuel-row.cheapest .fuel-price-badge{background:var(--amber-deep);}
+  .fuel-price-badge .p{font-family:'Fira Mono';font-weight:500;font-size:16px;}
+  .fuel-price-badge .u{font-size:9px;opacity:.8;}
+  .fuel-info{flex:1;min-width:0;}
+  .fuel-name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fuel-meta{font-size:12px;color:var(--asphalt-mid);margin-top:2px;}
+  .cheapest-flag{
+    font-size:10.5px;font-weight:700;color:var(--amber-deep);text-transform:uppercase;
+    letter-spacing:.4px;margin-left:6px;
+  }
+
+  .empty-msg{font-size:13.5px;color:var(--asphalt-mid);padding:10px 0;}
+
+  footer{text-align:center;font-size:12px;color:var(--asphalt-mid);margin-top:40px;line-height:1.6;}
+  footer a{color:var(--blue-sign);}
+
+  @media (max-width:520px){
+    .summary{grid-template-columns:1fr 1fr;}
+    .summary .plate:last-child{grid-column:span 2;}
+    .field-row{flex-direction:column;}
+    .swap-btn{align-self:center;transform:rotate(90deg);}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="shield">A</div>
+  <div>
+    <h1>Rastkilometer</h1>
+    <p class="tag">Raststätten &amp; günstiger Sprit entlang deiner Autobahnroute</p>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="panel">
+    <div class="field-row">
+      <div class="field">
+        <label for="origin">Start</label>
+        <input type="text" id="origin" placeholder="z. B. Köln" autocomplete="off">
+      </div>
+      <button class="swap-btn" id="swapBtn" title="Start &amp; Ziel tauschen" aria-label="Start und Ziel tauschen">⇄</button>
+      <div class="field">
+        <label for="dest">Ziel</label>
+        <input type="text" id="dest" placeholder="z. B. München" autocomplete="off">
+      </div>
+    </div>
+
+    <details class="adv">
+      <summary>Erweiterte Einstellungen</summary>
+      <div class="adv-body">
+        <div class="field-row">
+          <div class="field" style="flex:0 0 180px;">
+            <label for="speed">Ø Reisegeschwindigkeit (km/h)</label>
+            <input type="number" id="speed" value="115" min="60" max="180">
+          </div>
+          <div class="field" style="flex:1 1 260px;">
+            <label for="apikey">Tankerkönig API-Key (optional, kostenlos)</label>
+            <input type="password" id="apikey" placeholder="wird nur lokal im Browser verwendet">
+          </div>
+        </div>
+        <p class="hint">Ohne API-Key wird die Route und die Raststätten-Übersicht trotzdem angezeigt — nur die Live-Spritpreise fehlen dann. Kostenlosen Key holen: <a href="https://creativecommons.tankerkoenig.de/" target="_blank" rel="noopener">creativecommons.tankerkoenig.de</a>. Der Key wird nirgends gespeichert, nur für die Dauer dieser Sitzung im Browser gehalten.</p>
+        <p class="hint">Tipp: Wenn die Raststätten-Suche öfter fehlschlägt, hilft es oft, diese Datei nicht per Doppelklick (<span class="mono">file://…</span>) zu öffnen, sondern über einen lokalen Server, z. B. mit <span class="mono">python3 -m http.server</span> im Ordner der Datei und dann <span class="mono">http://localhost:8000/rastkilometer.html</span> im Browser aufzurufen — manche OpenStreetMap-Server lehnen Anfragen ohne Referer-Header ab, die lokale Dateien nicht mitschicken.</p>
+      </div>
+    </details>
+
+    <button class="go-btn" id="goBtn">Route berechnen</button>
+    <div class="status" id="status"><div class="spinner"></div><span id="statusText"></span></div>
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <div class="summary" id="summary">
+    <div class="plate"><div class="num" id="sumDist">–</div><div class="plate-label">Kilometer</div></div>
+    <div class="plate"><div class="num" id="sumTime">–</div><div class="plate-label">Fahrzeit</div></div>
+    <div class="plate"><div class="num" id="sumStops">–</div><div class="plate-label">Raststätten</div></div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="section-head" id="headRast"><h2>Raststätten unterwegs</h2><span class="count" id="countRast"></span></div>
+  <p class="section-note" id="noteRast">Fahrzeiten sind Schätzungen auf Basis deiner eingestellten Reisegeschwindigkeit ab Startpunkt.</p>
+  <div class="ribbon" id="ribbon"></div>
+
+  <div class="section-head" id="headFuel"><h2>Günstigster Sprit entlang der Route</h2><span class="count" id="countFuel"></span></div>
+  <p class="section-note" id="noteFuel">Entfernung = Luftlinie ab Autobahn an dieser Stelle. Als grober Anhaltspunkt: ~1 km abseits ≈ 2–3 Min. Umweg.</p>
+  <div class="fuel-toggle" id="fuelToggle">
+    <button data-type="diesel" class="active">Diesel</button>
+    <button data-type="e5">Super E5</button>
+    <button data-type="e10">Super E10</button>
+  </div>
+  <div class="fuel-list" id="fuelList"></div>
+
+  <footer>
+    Daten: Routing &amp; Geocoding via OpenStreetMap (Nominatim, OSRM) · Raststätten via OpenStreetMap/Overpass ·
+    Kraftstoffpreise via <a href="https://creativecommons.tankerkoenig.de/" target="_blank" rel="noopener">Tankerkönig</a>
+    (Daten der Markttransparenzstelle für Kraftstoffe). Alle Angaben ohne Gewähr — bitte im Straßenverkehr nicht während der Fahrt bedienen.
+  </footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const originEl=$('origin'), destEl=$('dest'), speedEl=$('speed'), apikeyEl=$('apikey');
+  const goBtn=$('goBtn'), statusBox=$('status'), statusText=$('statusText'), errorBox=$('errorBox');
+  const summary=$('summary'), sumDist=$('sumDist'), sumTime=$('sumTime'), sumStops=$('sumStops');
+  const mapDiv=$('map');
+  const headRast=$('headRast'), countRast=$('countRast'), noteRast=$('noteRast'), ribbon=$('ribbon');
+  const headFuel=$('headFuel'), countFuel=$('countFuel'), noteFuel=$('noteFuel');
+  const fuelToggle=$('fuelToggle'), fuelList=$('fuelList');
+
+  let leafletMap=null, routeLayer=null, markerLayer=null;
+  let currentFuelStations=[]; // filled after search
+  let currentFuelType='diesel';
+
+  $('swapBtn').addEventListener('click', ()=>{
+    const a=originEl.value; originEl.value=destEl.value; destEl.value=a;
+  });
+
+  fuelToggle.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button'); if(!btn) return;
+    fuelToggle.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFuelType=btn.dataset.type;
+    renderFuelList();
+  });
+
+  function setStatus(msg){
+    statusText.textContent=msg;
+    statusBox.classList.add('show');
+  }
+  function clearStatus(){ statusBox.classList.remove('show'); }
+  function showError(msg){
+    errorBox.textContent=msg;
+    errorBox.classList.add('show');
+  }
+  function clearError(){ errorBox.classList.remove('show'); errorBox.textContent=''; }
+
+  function haversine(lat1,lon1,lat2,lon2){
+    const R=6371, toRad=d=>d*Math.PI/180;
+    const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
+    const a=Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+    return 2*R*Math.asin(Math.sqrt(a));
+  }
+
+  function fmtTime(hours){
+    if(hours<0) hours=0;
+    const h=Math.floor(hours), m=Math.round((hours-h)*60);
+    if(m===60) return (h+1)+" h 00 min";
+    return h+" h "+String(m).padStart(2,'0')+" min";
+  }
+  function fmtHM(hours){
+    const h=Math.floor(hours), m=Math.round((hours-h)*60);
+    const mm = m===60?0:m; const hh = m===60?h+1:h;
+    return String(hh).padStart(2,'0')+":"+String(mm).padStart(2,'0');
+  }
+
+  async function geocode(query){
+    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=0"
+      + "&viewbox=5.6,55.2,15.3,47.1&bounded=0&q=" + encodeURIComponent(query);
+    const res = await fetch(url);
+    if(!res.ok) throw new Error("Geocoding fehlgeschlagen ("+res.status+")");
+    const data = await res.json();
+    if(!data.length) throw new Error('Ort "'+query+'" wurde nicht gefunden.');
+    return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name };
+  }
+
+  async function getRoute(o,d){
+    const url = `https://router.project-osrm.org/route/v1/driving/${o.lon},${o.lat};${d.lon},${d.lat}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error("Routenberechnung fehlgeschlagen ("+res.status+")");
+    const data = await res.json();
+    if(!data.routes || !data.routes.length) throw new Error("Es konnte keine Route gefunden werden.");
+    const r = data.routes[0];
+    return { coords: r.geometry.coordinates.map(c=>[c[1],c[0]]), distanceM: r.distance, durationS: r.duration };
+  }
+
+  // build cumulative distance (km) array parallel to coords, and a resampled
+  // "fine" polyline (~1.5km spacing) for nearest-point lookups
+  function buildCumulative(coords){
+    const cum=[0];
+    for(let i=1;i<coords.length;i++){
+      cum.push(cum[i-1] + haversine(coords[i-1][0],coords[i-1][1],coords[i][0],coords[i][1]));
+    }
+    return cum;
+  }
+
+  function resample(coords, cum, stepKm){
+    const total = cum[cum.length-1];
+    const pts=[];
+    let target=0, idx=0;
+    while(target<=total){
+      while(idx<cum.length-1 && cum[idx+1]<target) idx++;
+      const segLen = cum[idx+1]-cum[idx];
+      const t = segLen>0 ? (target-cum[idx])/segLen : 0;
+      const lat = coords[idx][0] + (coords[idx+1] ? (coords[idx+1][0]-coords[idx][0])*t : 0);
+      const lon = coords[idx][1] + (coords[idx+1] ? (coords[idx+1][1]-coords[idx][1])*t : 0);
+      pts.push({lat,lon,cumKm:target});
+      target+=stepKm;
+    }
+    if(pts.length===0 || pts[pts.length-1].cumKm < total-0.5){
+      pts.push({lat:coords[coords.length-1][0], lon:coords[coords.length-1][1], cumKm:total});
+    }
+    return pts;
+  }
+
+  function nearestFine(lat,lon,finePts){
+    let best=Infinity, bestPt=null;
+    for(const p of finePts){
+      const d=haversine(lat,lon,p.lat,p.lon);
+      if(d<best){best=d;bestPt=p;}
+    }
+    return {offsetKm:best, cumKm: bestPt?bestPt.cumKm:0};
+  }
+
+  const OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.osm.ch/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ];
+
+  async function overpassRastplaetze(bbox){
+    const b = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`;
+    // Exact-match filters (not regex) so Overpass can use its value index
+    // instead of linearly scanning every element that merely has a
+    // "highway" key (which is nearly every road in OSM) - regex filters on
+    // a key this common were timing out on a country-spanning bbox.
+    const q = `[out:json][timeout:60];(` +
+      `way["highway"="services"](${b});` +
+      `way["highway"="rest_area"](${b});` +
+      `node["highway"="services"](${b});` +
+      `node["highway"="rest_area"](${b});` +
+      `);out center tags;`;
+
+    let lastErr=null;
+    for(let i=0;i<OVERPASS_ENDPOINTS.length;i++){
+      const endpoint = OVERPASS_ENDPOINTS[i];
+      try{
+        if(i>0) setStatus(`Raststätten werden gesucht… (Ausweich-Server ${i+1})`);
+        const res = await fetch(endpoint, {
+          method:"POST",
+          headers:{"Content-Type":"application/x-www-form-urlencoded"},
+          body:"data="+encodeURIComponent(q)
+        });
+        if(!res.ok) throw new Error("Server antwortete mit Status "+res.status);
+        const data = await res.json();
+        if((!data.elements || data.elements.length===0) && data.remark){
+          console.warn("Overpass-Hinweis:", data.remark);
+        }
+        return data.elements||[];
+      }catch(e){
+        console.warn("Overpass-Endpunkt fehlgeschlagen: "+endpoint, e);
+        lastErr = e;
+        // try next mirror
+      }
+    }
+    throw new Error("Raststätten-Suche fehlgeschlagen — alle Overpass-Server nicht erreichbar. ("+(lastErr&&lastErr.message)+")");
+  }
+
+  function routeBBox(coords, padDeg){
+    let south=90, north=-90, west=180, east=-180;
+    for(const c of coords){
+      if(c[0]<south) south=c[0];
+      if(c[0]>north) north=c[0];
+      if(c[1]<west) west=c[1];
+      if(c[1]>east) east=c[1];
+    }
+    return { south: south-padDeg, west: west-padDeg, north: north+padDeg, east: east+padDeg };
+  }
+
+  async function tankerkoenigStations(coarsePts, apikey){
+    const seen = new Map();
+    for(let i=0;i<coarsePts.length;i++){
+      const p=coarsePts[i];
+      setStatus(`Spritpreise werden geladen (${i+1}/${coarsePts.length})…`);
+      const url = `https://creativecommons.tankerkoenig.de/json/list.php?lat=${p.lat.toFixed(5)}&lng=${p.lon.toFixed(5)}&rad=6&sort=dist&type=all&apikey=${encodeURIComponent(apikey)}`;
+      try{
+        const res = await fetch(url);
+        const data = await res.json();
+        if(data && data.ok && Array.isArray(data.stations)){
+          for(const st of data.stations){
+            if(!seen.has(st.id) || seen.get(st.id).dist > st.dist){
+              seen.set(st.id, {
+                id:st.id, name:st.name||st.brand||"Tankstelle", brand:st.brand||"",
+                street:st.street||"", place:st.place||"",
+                lat:st.lat, lng:st.lng, dist:st.dist,
+                diesel:st.diesel, e5:st.e5, e10:st.e10, isOpen:st.isOpen,
+                cumKm:p.cumKm
+              });
+            }
+          }
+        } else if(data && data.message){
+          throw new Error(data.message);
+        }
+      }catch(e){
+        // one failed sample point shouldn't kill the whole search — keep going
+        console.warn("Tankerkönig-Anfrage fehlgeschlagen:", e);
+      }
+    }
+    return Array.from(seen.values());
+  }
+
+  function renderMap(coords, rastplaetze, fuelStations){
+    if(!leafletMap){
+      leafletMap = L.map(mapDiv, {scrollWheelZoom:false});
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom:19, subdomains:'abcd',
+        attribution:'© OpenStreetMap-Mitwirkende, © <a href="https://carto.com/attributions">CARTO</a>'
+      }).addTo(leafletMap);
+    }
+    if(routeLayer) leafletMap.removeLayer(routeLayer);
+    if(markerLayer) leafletMap.removeLayer(markerLayer);
+
+    routeLayer = L.polyline(coords, {color:'#0041a3', weight:4, opacity:0.85}).addTo(leafletMap);
+    markerLayer = L.layerGroup().addTo(leafletMap);
+
+    rastplaetze.forEach(r=>{
+      L.circleMarker([r.lat,r.lon], {radius:5, color:'#00234f', fillColor:'#ef8f00', fillOpacity:1, weight:1.5})
+        .bindPopup(`<b>${r.name}</b><br>km ${r.cumKm.toFixed(0)}`)
+        .addTo(markerLayer);
+    });
+    fuelStations.slice(0,15).forEach(f=>{
+      L.circleMarker([f.lat,f.lng], {radius:4, color:'#0041a3', fillColor:'#ffffff', fillOpacity:1, weight:1.5})
+        .bindPopup(`<b>${f.name}</b><br>Diesel: ${f.diesel!=null?f.diesel.toFixed(3)+' €':'–'}`)
+        .addTo(markerLayer);
+    });
+
+    mapDiv.classList.add('show');
+    setTimeout(()=>{
+      leafletMap.invalidateSize();
+      leafletMap.fitBounds(routeLayer.getBounds(), {padding:[24,24]});
+    }, 50);
+  }
+
+  function renderRastplaetze(list, speed, searchFailed){
+    ribbon.innerHTML='';
+    if(searchFailed){
+      ribbon.innerHTML = '<p class="empty-msg">Die Raststätten-Suche (Overpass) war gerade nicht erreichbar — alle Server haben abgelehnt. Das passiert manchmal bei stark ausgelasteten öffentlichen Servern. Route und Kartenlinie stehen trotzdem; ein erneuter Versuch (Route berechnen) hilft meist.</p>';
+    } else if(list.length===0){
+      ribbon.innerHTML = '<p class="empty-msg">Entlang dieser Route wurden keine Raststätten/Rasthöfe in der OpenStreetMap-Datenbank gefunden.</p>';
+    } else {
+      list.forEach(r=>{
+        const hours = r.cumKm / speed;
+        const isService = r.tags.highway==='services';
+        const hasFuel = r.tags.fuel==='yes' || isService;
+        const geoUrl = `geo:${r.lat.toFixed(6)},${r.lon.toFixed(6)}?q=${r.lat.toFixed(6)},${r.lon.toFixed(6)}(${encodeURIComponent(r.name)})`;
+        const div=document.createElement('div');
+        div.className='stop';
+        div.innerHTML = `
+          <div class="km-tick">km ${r.cumKm.toFixed(0)}</div>
+          <a class="card" href="${geoUrl}" target="_blank" rel="noopener" title="In Karten-App öffnen">
+            <div class="stop-top">
+              <div class="stop-name">${escapeHtml(r.name)}</div>
+              <div class="stop-eta">in ${fmtTime(hours)}</div>
+            </div>
+            <div class="stop-tags">
+              <span class="tag-pill ${isService?'food':'rest'}">${isService?'Raststätte':'Rastplatz'}</span>
+              ${hasFuel?'<span class="tag-pill food">Tankstelle & Gastro üblich</span>':'<span class="tag-pill rest">meist nur Parkplatz/WC</span>'}
+            </div>
+          </a>`;
+        ribbon.appendChild(div);
+      });
+    }
+    headRast.classList.add('show'); noteRast.classList.add('show'); ribbon.classList.add('show');
+    countRast.textContent = list.length + (list.length===1?' Treffer':' Treffer');
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function renderFuelList(){
+    const type=currentFuelType;
+    const withPrice = currentFuelStations.filter(f=>f.isOpen!==false && f[type]!=null);
+    withPrice.sort((a,b)=>a[type]-b[type]);
+    const top = withPrice.slice(0,15);
+    fuelList.innerHTML='';
+    if(top.length===0){
+      fuelList.innerHTML = '<p class="empty-msg">Keine Live-Preise verfügbar. Prüfe deinen Tankerkönig API-Key in den erweiterten Einstellungen.</p>';
+    } else {
+      const min = top[0][type];
+      top.forEach((f,i)=>{
+        const row=document.createElement('a');
+        row.className='fuel-row'+(i===0?' cheapest':'');
+        row.href = `geo:${f.lat.toFixed(6)},${f.lng.toFixed(6)}?q=${f.lat.toFixed(6)},${f.lng.toFixed(6)}(${encodeURIComponent(f.name)})`;
+        row.target='_blank';
+        row.rel='noopener';
+        row.title='In Karten-App öffnen';
+        const detourMin = Math.round((2*f.dist/50)*60);
+        row.innerHTML = `
+          <div class="fuel-rank">${i+1}</div>
+          <div class="fuel-price-badge"><div class="p">${f[type].toFixed(3)}</div><div class="u">€/L</div></div>
+          <div class="fuel-info">
+            <div class="fuel-name">${escapeHtml(f.name)}${i===0?'<span class="cheapest-flag">günstigste</span>':''}</div>
+            <div class="fuel-meta">bei km ${f.cumKm.toFixed(0)} · ${f.dist.toFixed(1)} km ab Autobahn · ≈ ${detourMin} Min. Umweg · ${escapeHtml(f.place)}</div>
+          </div>`;
+        fuelList.appendChild(row);
+      });
+    }
+    fuelToggle.classList.add('show'); fuelList.classList.add('show');
+    headFuel.classList.add('show'); noteFuel.classList.add('show');
+    countFuel.textContent = withPrice.length + (withPrice.length===1?' Station':' Stationen');
+  }
+
+  async function run(){
+    clearError();
+    const originQ=originEl.value.trim(), destQ=destEl.value.trim();
+    if(!originQ || !destQ){ showError("Bitte Start und Ziel eingeben."); return; }
+    const speed = Math.max(60, Math.min(180, parseFloat(speedEl.value)||115));
+    const apikey = apikeyEl.value.trim();
+
+    goBtn.disabled=true;
+    summary.classList.remove('show');
+    headRast.classList.remove('show'); noteRast.classList.remove('show'); ribbon.classList.remove('show');
+    headFuel.classList.remove('show'); noteFuel.classList.remove('show'); fuelToggle.classList.remove('show'); fuelList.classList.remove('show');
+
+    try{
+      setStatus("Orte werden gesucht…");
+      const [o,d] = await Promise.all([geocode(originQ), geocode(destQ)]);
+
+      setStatus("Route wird berechnet…");
+      const route = await getRoute(o,d);
+      const cum = buildCumulative(route.coords);
+      const totalKm = cum[cum.length-1];
+
+      const finePts = resample(route.coords, cum, 1.5);
+
+      // Fuel search circles are 6km radius (Tankerkönig rad=6) - keep spacing
+      // at or under ~11km so consecutive circles overlap and the whole
+      // corridor is covered, not just isolated spots.
+      const fuelStep = Math.max(8, Math.min(11, totalKm/60));
+      const fuelSamplePts = resample(route.coords, cum, fuelStep);
+
+      setStatus("Raststätten werden gesucht…");
+      let rawStops = [];
+      let overpassFailed = false;
+      try{
+        const bbox = routeBBox(route.coords, 0.06);
+        rawStops = await overpassRastplaetze(bbox);
+      }catch(e){
+        console.warn("Raststätten-Suche fehlgeschlagen, fahre ohne Raststätten-Liste fort:", e);
+        overpassFailed = true;
+      }
+      const seenStop=new Set();
+      let rastplaetze = rawStops.map(el=>{
+        const lat = el.lat!=null?el.lat:(el.center?el.center.lat:null);
+        const lon = el.lon!=null?el.lon:(el.center?el.center.lon:null);
+        if(lat==null||lon==null) return null;
+        const near = nearestFine(lat,lon,finePts);
+        if(near.offsetKm>2.2) return null;
+        return { lat, lon, name: (el.tags&&el.tags.name)||"Raststätte", tags: el.tags||{}, cumKm: near.cumKm };
+      }).filter(Boolean);
+      rastplaetze = rastplaetze.filter(r=>{
+        const key=r.name+"|"+r.cumKm.toFixed(0);
+        if(seenStop.has(key)) return false;
+        seenStop.add(key); return true;
+      });
+      rastplaetze.sort((a,b)=>a.cumKm-b.cumKm);
+
+      let fuelStations=[];
+      if(apikey){
+        fuelStations = await tankerkoenigStations(fuelSamplePts, apikey);
+      } else {
+        setStatus("Fertig (ohne Live-Spritpreise — kein API-Key hinterlegt).");
+      }
+      currentFuelStations = fuelStations;
+
+      sumDist.textContent = totalKm.toFixed(0);
+      sumTime.textContent = fmtTime(totalKm/speed);
+      sumStops.textContent = rastplaetze.length;
+      summary.classList.add('show');
+
+      renderMap(route.coords, rastplaetze, fuelStations);
+      renderRastplaetze(rastplaetze, speed, overpassFailed);
+      if(apikey){ renderFuelList(); }
+      else {
+        headFuel.classList.add('show'); noteFuel.classList.remove('show');
+        fuelList.classList.add('show');
+        fuelList.innerHTML = '<p class="empty-msg">Kein Tankerkönig API-Key hinterlegt — trag ihn unter „Erweiterte Einstellungen“ ein, um Live-Preise entlang der Route zu sehen.</p>';
+        countFuel.textContent='';
+      }
+
+      clearStatus();
+    }catch(err){
+      console.error(err);
+      clearStatus();
+      showError(err.message || "Etwas ist schiefgelaufen. Bitte erneut versuchen.");
+    }finally{
+      goBtn.disabled=false;
+    }
+  }
+
+  goBtn.addEventListener('click', run);
+  [originEl,destEl].forEach(el=>el.addEventListener('keydown', e=>{ if(e.key==='Enter') run(); }));
+
+})();
+</script>
+</body>
+</html>
