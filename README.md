@@ -1,5 +1,7 @@
 # Rastkilometer
 
+Open here: https://anmarchio.github.io/rastkilometer/rastkilometer.html
+
 A single-file, no-backend web app that solves two annoyances with turn-by-turn
 navigation apps (Google Maps, Organic Maps, etc.) on long-distance drives
 across the German Autobahn:
