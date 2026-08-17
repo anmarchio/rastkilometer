@@ -691,7 +691,7 @@
       const cum = buildCumulative(route.coords);
       const totalKm = cum[cum.length-1];
 
-      const finePts = resample(route.coords, cum, 1.5);
+      const finePts = resample(route.coords, cum, 0.5);
 
       // Fuel search circles are 6km radius (Tankerkönig rad=6) - keep spacing
       // at or under ~11km so consecutive circles overlap and the whole
@@ -715,7 +715,7 @@
         const lon = el.lon!=null?el.lon:(el.center?el.center.lon:null);
         if(lat==null||lon==null) return null;
         const near = nearestFine(lat,lon,finePts);
-        if(near.offsetKm>2.2) return null;
+        if(near.offsetKm>5) return null;
         return { lat, lon, name: (el.tags&&el.tags.name)||"Raststätte", tags: el.tags||{}, cumKm: near.cumKm };
       }).filter(Boolean);
       rastplaetze = rastplaetze.filter(r=>{
